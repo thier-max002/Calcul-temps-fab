@@ -349,7 +349,8 @@ DATABASE = {
         },
         "Porte fenêtre": {
             "types": {
-                "1 vantail": 2.0
+                "1 vantail": 2.0,
+                "2 vantaux": 3.0
             },
             "options": {
                 "Bandeau serrure dans ouvrant caché": 2.0,
