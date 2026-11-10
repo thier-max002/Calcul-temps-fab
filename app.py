@@ -26,20 +26,24 @@ DATABASE = {
         "PAAL 52": {
             "Coulissant": {
                 "types": {
+
                     "Coulissant 2 vantaux": 2.0,
                     "Coulissant 3 vantaux": 2.5,
                     "Coulissant 4 vantaux": 3.0,
-                    "Majoration lg + 1 m": 0.2,
-                    "Majoration lg + 2 m": 0.4,
-                    "Majoration lg + 3 m": 0.6,
                     "Galandage 1 vantail": 3.5,
                     "Galandage 2 vantaux sur 1 côté": 4.0,
                     "Galandage 2 vantaux sur 2 côtés": 4.5,
-                    "Intégration ouvrant volma": 5.0,
-                    "Seuil auto": 0.5,
-                    "RC": 0.5,
                 },
                 "options": {
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
+                    "Majoration lg + 1 m": 0.2,
+                    "Majoration lg + 2 m": 0.4,
+                    "Majoration lg + 3 m": 0.6,
                     "Couvre joint à cliper": 0.16,
                     "Closoir de finition coulissant": 0.16,
                     "Fabrication et vitrage ouvrant parcloses par vtl": 0.25,
@@ -95,6 +99,12 @@ DATABASE = {
                     "Persiennes nue (temps par VTL)": 1.0
                 },
                 "options": {
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Couvre joint à cliper": 0.16,
                     "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
                     "Fixation de composé": 0.5,
@@ -114,6 +124,12 @@ DATABASE = {
                     "Porte 2 vantaux": 6.0
                 },
                 "options": {
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Bandeau serrure dans ouvrant caché": 2.0,
                     "Bandeau ventouse 1 vantail": 0.33,
                     "Bandeau ventouse 2 vantaux": 0.75,
@@ -147,6 +163,12 @@ DATABASE = {
                     "Galandage 2 vantaux sur 2 côtés": 4.5
                 },
                 "options": {
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Bandeau serrure dans ouvrant caché": 2.0,
                     "Closoir de finition coulissant": 0.16,
                     "Couvre joint à cliper": 0.16,
@@ -203,6 +225,12 @@ DATABASE = {
                     "Porte 2 vantaux": 7.5
                 },
                 "options": {
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Bandeau serrure dans ouvrant caché": 2.0,
                     "Bandeau ventouse 1 vantail": 0.33,
                     "Bandeau ventouse 2 vantaux": 0.75,
@@ -240,6 +268,12 @@ DATABASE = {
                 "Galandage 2 vantaux sur 2 côté": 4.5
             },
             "options": {
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
                 "Bandeau serrure dans ouvrant caché": 2.0,
                 "Closoir de finition coulissant": 0.16,
                 "Couvre joint à cliper": 0.16,
@@ -273,6 +307,12 @@ DATABASE = {
                 "Galandage 2 vantaux sur 2 côté": 4.5
             },
             "options": {
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
                 "Bandeau serrure dans ouvrant caché": 2.0,
                 "Closoir de finition coulissant": 0.16,
                 "Couvre joint à cliper": 0.16,
@@ -304,6 +344,12 @@ DATABASE = {
                 "Oscillo-battant 2 vantaux": 3.0
             },
             "options": {
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
                 "Bandeau serrure dans ouvrant caché": 2.0,
                 "Couvre joint à cliper": 0.16,
                 "Fabrication et vitrage ouvrant parcloses par vtl": 0.25,
@@ -324,6 +370,12 @@ DATABASE = {
                 "Porte 2 vantaux": 7.5
             },
             "options": {
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
                 "Bandeau serrure dans ouvrant caché": 2.0,
                 "Bandeau ventouse 1 vantail": 0.33,
                 "Bandeau ventouse 2 vantaux": 0.75,
@@ -353,6 +405,12 @@ DATABASE = {
                 "2 vantaux": 3.0
             },
             "options": {
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
                 "Bandeau serrure dans ouvrant caché": 2.0,
                 "Bandeau ventouse 1 vantail": 0.33,
                 "Bandeau ventouse 2 vantaux": 0.75,
