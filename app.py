@@ -1,3 +1,4 @@
+
 """
 Calculateur de temps de fabrication - Menuiserie aluminium
 ==========================================================
@@ -564,7 +565,7 @@ def repartition_par_menuiserie(lignes):
     for index, ligne in enumerate(lignes):
         pct = ligne["t_total"] / total * 100 if total else 0
         qte = ligne["qte"]
-        suffixe_qte = f" (x{qte} menuiserie{'s' if qte > 1 else ''})"
+        suffixe_qte = f" (x{qte})"
         resultat.append({
             "nom": ligne["nom"],
             "heures": ligne["t_total"],
@@ -640,11 +641,16 @@ def pdf_ligne(pdf, texte, hauteur=8, align="L", fond=False):
 
 
 def pdf_entete(pdf, titre):
+    marge_gauche_initiale = pdf.l_margin
     if os.path.exists("logo.png"):
-        pdf.image("logo.png", 10, 8, 33)
-    pdf.set_font("Helvetica", "B", 16)
-    pdf_ligne(pdf, titre, hauteur=10, align="C")
-    pdf.ln(10)
+        logo_largeur = 33
+        pdf.image("logo.png", 10, 8, logo_largeur)
+        pdf.set_left_margin(10 + logo_largeur + 6)
+        pdf.set_xy(pdf.l_margin, 10)
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.multi_cell(0, 8, safe(titre), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_left_margin(marge_gauche_initiale)
+    pdf.ln(8)
 
 
 def create_pdf_menuiserie(ligne):
@@ -776,7 +782,7 @@ def create_pdf_projet(nom_projet, lignes):
     pdf = FPDF()
     pdf.add_page()
     titre_projet = nom_projet or "Sans nom"
-    pdf_entete(pdf, f'Recapitulatif temps de fabrication - Projet "{titre_projet}"')
+    pdf_entete(pdf, f"Recapitulatif temps de fabrication - Projet {titre_projet}")
 
     pdf.set_font("Helvetica", "B", 13)
     pdf_ligne(pdf, f"Projet : {nom_projet or 'Sans nom'}")
@@ -1234,7 +1240,7 @@ def charger_projet():
             "warning", f"Projet chargé avec des menuiseries ignorées :\n{detail}"
         )
     else:
-        st.session_state.message = ("success", f"Projet chargé : {len(lignes)} menuiserie(s).")
+        st.session_state.message = ("success", f"Projet {nom_projet or 'Sans nom'}")
 
 
 # Blocs d'affichage --------------------------------------------------------------
