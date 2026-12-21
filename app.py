@@ -542,6 +542,18 @@ PALETTE = [
 ]
 
 
+def libelle_menuiserie(ligne):
+    """Libellé de légende. Ex : « A - SCHÜCO - Porte ADS 60 - Porte 1 vantail »
+    (pour PAAL, on met la sous-gamme : « A - PAAL 52 - Fenêtre - Fixe »)."""
+    gamme = ligne["sous_gamme"] or ligne["gamme"]
+    return f"{ligne['nom']} - {gamme} - {ligne['serie']} - {ligne['type']}"
+
+
+def nombre_total_menuiseries(lignes):
+    """Nombre total de menuiseries = somme des quantités de toutes les lignes."""
+    return sum(ligne["qte"] for ligne in lignes)
+
+
 def repartition_par_menuiserie(lignes):
     """Part de chaque menuiserie dans le temps total du projet.
 
@@ -556,7 +568,7 @@ def repartition_par_menuiserie(lignes):
             "heures": ligne["t_total"],
             "pct": pct,
             "couleur": PALETTE[index % len(PALETTE)],
-            "libelle": f"{ligne['nom']} : {ligne['t_total']:.2f} h ({pct:.1f} %)",
+            "libelle": libelle_menuiserie(ligne),
         })
     return resultat
 
@@ -751,8 +763,7 @@ def pdf_diagramme_repartition(pdf, repartition):
         pdf.set_fill_color(*hex_vers_rgb(part["couleur"]))
         pdf.rect(x_legende, y + 1, 3.5, 3.5, style="F")
         pdf.set_xy(x_legende + 6, y)
-        texte = f"{part['nom'][:28]} : {part['heures']:.2f} h ({part['pct']:.1f} %)"
-        pdf.cell(0, 5.5, safe(texte))
+        pdf.cell(0, 5.5, safe(part["libelle"][:85]))
         y += 6.5
 
     pdf.set_xy(pdf.l_margin, max(cy + rayon_ext, y) + 4)
@@ -768,7 +779,7 @@ def create_pdf_projet(nom_projet, lignes):
     pdf_ligne(pdf, f"Projet : {nom_projet or 'Sans nom'}")
     pdf.set_font("Helvetica", "", 11)
     pdf_ligne(pdf, f"Date : {date.today().strftime('%d/%m/%Y')}")
-    pdf_ligne(pdf, f"Nombre de menuiseries : {len(lignes)}")
+    pdf_ligne(pdf, f"Nombre de menuiseries : {nombre_total_menuiseries(lignes)}")
     pdf.ln(4)
 
     # Détail de chaque menuiserie : quantité, temps unitaire, temps total
@@ -1074,6 +1085,7 @@ def afficher_repartition(lignes):
             "ordre": index,
             "libelle": part["libelle"],
             "heures": part["heures"],
+            "pct": part["pct"],
             "etiquette": f"{part['pct']:.0f} %" if part["pct"] >= 5 else "",
         }
         for index, part in enumerate(repartition)
@@ -1103,7 +1115,11 @@ def afficher_repartition(lignes):
                             "legend": {"title": None, "orient": "right",
                                        "symbolType": "circle", "labelLimit": 320},
                         },
-                        "tooltip": [{"field": "libelle", "title": "Menuiserie"}],
+                        "tooltip": [
+                            {"field": "libelle", "title": "Menuiserie"},
+                            {"field": "heures", "title": "Temps (h)", "format": ".2f"},
+                            {"field": "pct", "title": "Part (%)", "format": ".1f"},
+                        ],
                     },
                 },
                 {   # les pourcentages sur l'anneau
@@ -1314,6 +1330,7 @@ def bloc_liste_projet():
 
     st.markdown("---")
     st.success(f"### Temps global du projet : {total_projet(lignes):.2f} heures")
+    st.write(f"**Nombre total de menuiseries : {nombre_total_menuiseries(lignes)}**")
 
     with st.expander("📊 Répartition du temps par menuiserie", expanded=True):
         afficher_repartition(lignes)
