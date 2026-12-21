@@ -1,4 +1,3 @@
-
 """
 Calculateur de temps de fabrication - Menuiserie aluminium
 ==========================================================
@@ -555,23 +554,52 @@ def nombre_total_menuiseries(lignes):
     return sum(ligne["qte"] for ligne in lignes)
 
 
-def repartition_par_menuiserie(lignes):
-    """Part de chaque menuiserie dans le temps total du projet.
+def cle_caracteristiques(ligne):
+    """Clé de regroupement par caractéristiques (gamme/sous-gamme, série, type)."""
+    gamme = ligne["sous_gamme"] or ligne["gamme"]
+    return (gamme, ligne["serie"], ligne["type"])
 
-    Renvoie une liste de dicts : nom, heures, pct, couleur (hex), libelle.
+
+def repartition_par_menuiserie(lignes):
+    """Part de chaque groupe de menuiseries (mêmes caractéristiques) dans le temps total.
+
+    Regroupe les lignes partageant (gamme/sous-gamme, série, type), cumule leurs
+    noms/repères, quantités et heures, puis renvoie une liste de dicts :
+    nom, heures, pct, couleur (hex), libelle.
     """
     total = total_projet(lignes)
+    groupes = []
+    index_par_cle = {}
+
+    for ligne in lignes:
+        cle = cle_caracteristiques(ligne)
+        if cle not in index_par_cle:
+            index_par_cle[cle] = len(groupes)
+            gamme, serie, type_nom = cle
+            groupes.append({
+                "noms": [ligne["nom"]],
+                "qte": ligne["qte"],
+                "heures": ligne["t_total"],
+                "base_libelle": f"{gamme} - {serie} - {type_nom}",
+            })
+        else:
+            groupe = groupes[index_par_cle[cle]]
+            if ligne["nom"] not in groupe["noms"]:
+                groupe["noms"].append(ligne["nom"])
+            groupe["qte"] += ligne["qte"]
+            groupe["heures"] += ligne["t_total"]
+
     resultat = []
-    for index, ligne in enumerate(lignes):
-        pct = ligne["t_total"] / total * 100 if total else 0
-        qte = ligne["qte"]
-        suffixe_qte = f" (x{qte})"
+    for index, groupe in enumerate(groupes):
+        pct = groupe["heures"] / total * 100 if total else 0
+        noms_str = ", ".join(groupe["noms"])
+        libelle = f"{noms_str} - {groupe['base_libelle']} (x{groupe['qte']})"
         resultat.append({
-            "nom": ligne["nom"],
-            "heures": ligne["t_total"],
+            "nom": noms_str,
+            "heures": groupe["heures"],
             "pct": pct,
             "couleur": PALETTE[index % len(PALETTE)],
-            "libelle": f"{libelle_menuiserie(ligne)}{suffixe_qte}",
+            "libelle": libelle,
         })
     return resultat
 
