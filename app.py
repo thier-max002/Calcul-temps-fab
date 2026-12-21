@@ -5,7 +5,8 @@ Calculateur de temps de fabrication - Menuiserie aluminium
 Deux modes :
   1. Menuiserie seule : temps d'une menuiserie (avec fiche PDF).
   2. Projet complet   : cumul de plusieurs menuiseries nommées, temps global,
-                        PDF récapitulatif, sauvegarde / réouverture en JSON.
+                        PDF récapitulatif, modification d'une ligne,
+                        sauvegarde / réouverture en JSON.
 
 Organisation du fichier :
   1. Base de données des temps
@@ -28,81 +29,17 @@ st.set_page_config(page_title="Calculateur Menuiserie", layout="centered")
 # =============================================================================
 # 1. BASE DE DONNÉES  (temps en heures)
 # =============================================================================
-# Blocs d'options communs à plusieurs séries.
-STRUCTURE = {
-    "1 Montant": 0.15,
-    "1 Traverse": 0.15,
-    "2 Montants": 0.3,
-    "2 Traverses": 0.3,
-    "3 Montants": 0.45,
-    "3 Traverses": 0.45,
-}
-
-MAJORATIONS_LONGUEUR = {
-    "Majoration lg + 1 m": 0.2,
-    "Majoration lg + 2 m": 0.4,
-    "Majoration lg + 3 m": 0.6,
-}
-
-TAPEE_2_3_4_COTES = {
-    "Tapée + pattes de fixation 2 côtés": 0.25,
-    "Tapée + pattes de fixation 3 côtés": 0.33,
-    "Tapée + pattes de fixation 4 côtés": 0.5,
-}
-
-TAPEE_3_4_COTES = {
-    "Tapée + pattes de fixation 3 côtés": 0.33,
-    "Tapée + pattes de fixation 4 côtés": 0.5,
-}
-
-INTEGRATION_SEUIL_RC = {
-    "Intégration ouvrant volma": 5.0,
-    "Seuil auto": 0.5,
-    "RC": 0.5,
-}
-
-# Options Schüco partagées entre séries identiques.
-OPTIONS_COULISSANT_SCHUCO = {
-    **STRUCTURE,
-    "Bandeau serrure dans ouvrant caché": 2.0,
-    "Closoir de finition coulissant": 0.16,
-    "Couvre joint à cliper": 0.16,
-    "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
-    "Fixation de composé": 0.5,
-    "Grilles Air Frais": 0.33,
-    **MAJORATIONS_LONGUEUR,
-    "Mise en place profil en T pour composé": 0.25,
-    "Seuil PMR sur coulissant": 1.0,
-    "TH3 sur coulissant": 0.5,
-    **TAPEE_2_3_4_COTES,
-    "Vitrage ouvrant caché": 0.16,
-    **INTEGRATION_SEUIL_RC,
-}
-
-OPTIONS_PORTE_SCHUCO = {
-    **STRUCTURE,
-    "Bandeau serrure dans ouvrant caché": 2.0,
-    "Bandeau ventouse 1 vantail": 0.33,
-    "Bandeau ventouse 2 vantaux": 0.75,
-    "Bâton maréchal": 0.5,
-    "Couvre joint à cliper": 0.16,
-    "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
-    "Ferme porte": 0.33,
-    "Fixation de composé": 0.5,
-    "Grilles Air Frais": 0.33,
-    "Mise en place profil en T pour composé": 0.25,
-    "Serrure 3 points": 0.5,
-    "Seuil PMR ou seuil plat frappe": 0.5,
-    **TAPEE_2_3_4_COTES,
-    "Verrouillage semi fixe": 0.5,
-    "Vitrage ouvrant caché": 0.16,
-    **INTEGRATION_SEUIL_RC,
-}
-
+# Structure :  gamme -> (sous-gamme) -> série -> {"types": {...}, "options": {...}}
+#   - PAAL a un niveau de plus (PAAL 52 / PAAL 70) que SCHÜCO.
+#   - Ajouter un type ou une option : ajouter une ligne   "Nom": temps_en_heures,
+#   - Ajouter une série : copier un bloc existant et changer son nom.
+#   - Les noms sont libres mais doivent être uniques dans une même liste.
 DATABASE = {
-    # -------------------------------------------------------------------------
+    # --- PAAL ---
     "PAAL": {
+        # --- PAAL 52 ---
         "PAAL 52": {
+            # --- Coulissant ---
             "Coulissant": {
                 "types": {
                     "Coulissant 2 vantaux": 2.0,
@@ -113,21 +50,34 @@ DATABASE = {
                     "Galandage 2 vantaux sur 2 côtés": 4.5,
                 },
                 "options": {
-                    **STRUCTURE,
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Closoir de finition coulissant": 0.16,
                     "Couvre joint à cliper": 0.16,
                     "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
                     "Fixation de composé": 0.5,
                     "Grilles Air Frais": 0.33,
-                    **MAJORATIONS_LONGUEUR,
+                    "Majoration lg + 1 m": 0.2,
+                    "Majoration lg + 2 m": 0.4,
+                    "Majoration lg + 3 m": 0.6,
                     "Mise en place profil en T pour composé": 0.25,
                     "Seuil PMR sur coulissant": 1.0,
                     "TH3 sur coulissant": 0.5,
-                    **TAPEE_2_3_4_COTES,
+                    "Tapée + pattes de fixation 2 côtés": 0.25,
+                    "Tapée + pattes de fixation 3 côtés": 0.33,
+                    "Tapée + pattes de fixation 4 côtés": 0.5,
                     "Vitrage ouvrant caché": 0.16,
-                    **INTEGRATION_SEUIL_RC,
+                    "Intégration ouvrant volma": 5.0,
+                    "Seuil auto": 0.5,
+                    "RC": 0.5,
                 },
             },
+
+            # --- Fenêtre ---
             "Fenêtre": {
                 "types": {
                     "Fixe": 0.75,
@@ -138,7 +88,12 @@ DATABASE = {
                     "Séparation": 0.5,
                 },
                 "options": {
-                    **STRUCTURE,
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Bandeau serrure dans ouvrant caché": 2.0,
                     "Closoir de finition coulissant": 0.16,
                     "Couvre joint à cliper": 0.16,
@@ -147,19 +102,28 @@ DATABASE = {
                     "Grilles Air Frais": 0.33,
                     "Mise en place profil en T pour composé": 0.25,
                     "Seuil PMR ou seuil plat frappe": 0.5,
-                    **TAPEE_2_3_4_COTES,
+                    "Tapée + pattes de fixation 2 côtés": 0.25,
+                    "Tapée + pattes de fixation 3 côtés": 0.33,
+                    "Tapée + pattes de fixation 4 côtés": 0.5,
                     "Verrouillage semi fixe": 0.1,
                     "Vitrage ouvrant caché": 0.16,
                     "Vitrage ouvrant portefeuille": 0.25,
                 },
             },
+
+            # --- Persienne ---
             "Persienne": {
                 "types": {
                     "Persiennes équipées (temps par VTL)": 1.25,
                     "Persiennes nues (temps par VTL)": 1.0,
                 },
                 "options": {
-                    **STRUCTURE,
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Couvre joint à cliper": 0.16,
                     "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
                     "Fermeture encastrée pour persiennes": 0.5,
@@ -167,18 +131,26 @@ DATABASE = {
                     "Grilles Air Frais": 0.33,
                     "Mise en place profil en T pour composé": 0.25,
                     "Seuil PMR ou seuil plat frappe": 0.5,
-                    **TAPEE_3_4_COTES,
+                    "Tapée + pattes de fixation 3 côtés": 0.33,
+                    "Tapée + pattes de fixation 4 côtés": 0.5,
                     "Verrouillage semi fixe": 0.5,
                     "Vitrage ouvrant caché": 0.16,
                 },
             },
+
+            # --- Porte ---
             "Porte": {
                 "types": {
                     "Porte 1 vantail": 4.0,
                     "Porte 2 vantaux": 6.0,
                 },
                 "options": {
-                    **STRUCTURE,
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Bandeau serrure dans ouvrant caché": 2.0,
                     "Bandeau ventouse 1 vantail": 0.33,
                     "Bandeau ventouse 2 vantaux": 0.75,
@@ -191,14 +163,20 @@ DATABASE = {
                     "Mise en place profil en T pour composé": 0.25,
                     "Serrure 3 points": 0.5,
                     "Seuil PMR ou seuil plat frappe": 0.5,
-                    **TAPEE_3_4_COTES,
+                    "Tapée + pattes de fixation 3 côtés": 0.33,
+                    "Tapée + pattes de fixation 4 côtés": 0.5,
                     "Verrouillage semi fixe": 0.5,
                     "Vitrage ouvrant caché": 0.16,
-                    **INTEGRATION_SEUIL_RC,
+                    "Intégration ouvrant volma": 5.0,
+                    "Seuil auto": 0.5,
+                    "RC": 0.5,
                 },
             },
         },
+
+        # --- PAAL 70 ---
         "PAAL 70": {
+            # --- Coulissant ---
             "Coulissant": {
                 "types": {
                     "Coulissant 2 vantaux": 2.25,
@@ -209,22 +187,35 @@ DATABASE = {
                     "Galandage 2 vantaux sur 2 côtés": 4.5,
                 },
                 "options": {
-                    **STRUCTURE,
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Bandeau serrure dans ouvrant caché": 2.0,
                     "Closoir de finition coulissant": 0.16,
                     "Couvre joint à cliper": 0.16,
                     "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
                     "Fixation de composé": 0.5,
                     "Grilles Air Frais": 0.33,
-                    **MAJORATIONS_LONGUEUR,
+                    "Majoration lg + 1 m": 0.2,
+                    "Majoration lg + 2 m": 0.4,
+                    "Majoration lg + 3 m": 0.6,
                     "Mise en place profil en T pour composé": 0.25,
                     "Seuil PMR sur coulissant": 1.0,
                     "TH3 sur coulissant": 0.5,
-                    **TAPEE_2_3_4_COTES,
+                    "Tapée + pattes de fixation 2 côtés": 0.25,
+                    "Tapée + pattes de fixation 3 côtés": 0.33,
+                    "Tapée + pattes de fixation 4 côtés": 0.5,
                     "Vitrage ouvrant caché": 0.16,
-                    **INTEGRATION_SEUIL_RC,
+                    "Intégration ouvrant volma": 5.0,
+                    "Seuil auto": 0.5,
+                    "RC": 0.5,
                 },
             },
+
+            # --- Fenêtre ---
             "Fenêtre": {
                 "types": {
                     "Fixe": 1.0,
@@ -234,7 +225,12 @@ DATABASE = {
                     "Oscillo-battant 2 vantaux": 3.25,
                 },
                 "options": {
-                    **STRUCTURE,
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Closoir de finition coulissant": 0.16,
                     "Couvre joint à cliper": 0.16,
                     "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
@@ -242,18 +238,27 @@ DATABASE = {
                     "Grilles Air Frais": 0.33,
                     "Mise en place profil en T pour composé": 0.25,
                     "Seuil PMR ou seuil plat frappe": 0.5,
-                    **TAPEE_2_3_4_COTES,
+                    "Tapée + pattes de fixation 2 côtés": 0.25,
+                    "Tapée + pattes de fixation 3 côtés": 0.33,
+                    "Tapée + pattes de fixation 4 côtés": 0.5,
                     "Verrouillage semi fixe": 0.5,
                     "Vitrage ouvrant caché": 0.16,
                 },
             },
+
+            # --- Porte ---
             "Porte": {
                 "types": {
                     "Porte 1 vantail": 4.0,
                     "Porte 2 vantaux": 7.5,
                 },
                 "options": {
-                    **STRUCTURE,
+                    "1 Montant": 0.15,
+                    "1 Traverse": 0.15,
+                    "2 Montants": 0.3,
+                    "2 Traverses": 0.3,
+                    "3 Montants": 0.45,
+                    "3 Traverses": 0.45,
                     "Bandeau serrure dans ouvrant caché": 2.0,
                     "Bandeau ventouse 1 vantail": 0.33,
                     "Bandeau ventouse 2 vantaux": 0.75,
@@ -267,16 +272,22 @@ DATABASE = {
                     "Mise en place profil en T pour composé": 0.25,
                     "Serrure 3 points": 0.5,
                     "Seuil PMR ou seuil plat frappe": 0.5,
-                    **TAPEE_2_3_4_COTES,
+                    "Tapée + pattes de fixation 2 côtés": 0.25,
+                    "Tapée + pattes de fixation 3 côtés": 0.33,
+                    "Tapée + pattes de fixation 4 côtés": 0.5,
                     "Verrouillage semi fixe": 0.5,
                     "Vitrage ouvrant caché": 0.16,
-                    **INTEGRATION_SEUIL_RC,
+                    "Intégration ouvrant volma": 5.0,
+                    "Seuil auto": 0.5,
+                    "RC": 0.5,
                 },
             },
         },
     },
-    # -------------------------------------------------------------------------
+
+    # --- SCHÜCO ---
     "SCHÜCO": {
+        # --- ASS 39 SC ---
         "ASS 39 SC": {
             "types": {
                 "Coulissant 2 vantaux": 2.0,
@@ -286,8 +297,36 @@ DATABASE = {
                 "Galandage 2 vantaux sur 1 côté": 4.0,
                 "Galandage 2 vantaux sur 2 côtés": 4.5,
             },
-            "options": OPTIONS_COULISSANT_SCHUCO,
+            "options": {
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
+                "Bandeau serrure dans ouvrant caché": 2.0,
+                "Closoir de finition coulissant": 0.16,
+                "Couvre joint à cliper": 0.16,
+                "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
+                "Fixation de composé": 0.5,
+                "Grilles Air Frais": 0.33,
+                "Majoration lg + 1 m": 0.2,
+                "Majoration lg + 2 m": 0.4,
+                "Majoration lg + 3 m": 0.6,
+                "Mise en place profil en T pour composé": 0.25,
+                "Seuil PMR sur coulissant": 1.0,
+                "TH3 sur coulissant": 0.5,
+                "Tapée + pattes de fixation 2 côtés": 0.25,
+                "Tapée + pattes de fixation 3 côtés": 0.33,
+                "Tapée + pattes de fixation 4 côtés": 0.5,
+                "Vitrage ouvrant caché": 0.16,
+                "Intégration ouvrant volma": 5.0,
+                "Seuil auto": 0.5,
+                "RC": 0.5,
+            },
         },
+
+        # --- ASS 41 SC ---
         "ASS 41 SC": {
             "types": {
                 "Coulissant 2 vantaux": 2.0,
@@ -298,8 +337,36 @@ DATABASE = {
                 "Galandage 2 vantaux sur 1 côté": 4.0,
                 "Galandage 2 vantaux sur 2 côtés": 4.5,
             },
-            "options": OPTIONS_COULISSANT_SCHUCO,
+            "options": {
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
+                "Bandeau serrure dans ouvrant caché": 2.0,
+                "Closoir de finition coulissant": 0.16,
+                "Couvre joint à cliper": 0.16,
+                "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
+                "Fixation de composé": 0.5,
+                "Grilles Air Frais": 0.33,
+                "Majoration lg + 1 m": 0.2,
+                "Majoration lg + 2 m": 0.4,
+                "Majoration lg + 3 m": 0.6,
+                "Mise en place profil en T pour composé": 0.25,
+                "Seuil PMR sur coulissant": 1.0,
+                "TH3 sur coulissant": 0.5,
+                "Tapée + pattes de fixation 2 côtés": 0.25,
+                "Tapée + pattes de fixation 3 côtés": 0.33,
+                "Tapée + pattes de fixation 4 côtés": 0.5,
+                "Vitrage ouvrant caché": 0.16,
+                "Intégration ouvrant volma": 5.0,
+                "Seuil auto": 0.5,
+                "RC": 0.5,
+            },
         },
+
+        # --- Fenêtre AWS 60 /BD ---
         "Fenêtre AWS 60 /BD": {
             "types": {
                 "Fixe": 0.75,
@@ -309,7 +376,12 @@ DATABASE = {
                 "Oscillo-battant 2 vantaux": 3.0,
             },
             "options": {
-                **STRUCTURE,
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
                 "Bandeau serrure dans ouvrant caché": 2.0,
                 "Couvre joint à cliper": 0.16,
                 "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
@@ -317,24 +389,84 @@ DATABASE = {
                 "Grilles Air Frais": 0.33,
                 "Mise en place profil en T pour composé": 0.25,
                 "Seuil PMR ou seuil plat frappe": 0.5,
-                **TAPEE_2_3_4_COTES,
+                "Tapée + pattes de fixation 2 côtés": 0.25,
+                "Tapée + pattes de fixation 3 côtés": 0.33,
+                "Tapée + pattes de fixation 4 côtés": 0.5,
                 "Verrouillage semi fixe": 0.1,
                 "Vitrage ouvrant caché": 0.16,
             },
         },
+
+        # --- Porte ADS 60 ---
         "Porte ADS 60": {
             "types": {
                 "Porte 1 vantail": 4.0,
                 "Porte 2 vantaux": 7.5,
             },
-            "options": OPTIONS_PORTE_SCHUCO,
+            "options": {
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
+                "Bandeau serrure dans ouvrant caché": 2.0,
+                "Bandeau ventouse 1 vantail": 0.33,
+                "Bandeau ventouse 2 vantaux": 0.75,
+                "Bâton maréchal": 0.5,
+                "Couvre joint à cliper": 0.16,
+                "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
+                "Ferme porte": 0.33,
+                "Fixation de composé": 0.5,
+                "Grilles Air Frais": 0.33,
+                "Mise en place profil en T pour composé": 0.25,
+                "Serrure 3 points": 0.5,
+                "Seuil PMR ou seuil plat frappe": 0.5,
+                "Tapée + pattes de fixation 2 côtés": 0.25,
+                "Tapée + pattes de fixation 3 côtés": 0.33,
+                "Tapée + pattes de fixation 4 côtés": 0.5,
+                "Verrouillage semi fixe": 0.5,
+                "Vitrage ouvrant caché": 0.16,
+                "Intégration ouvrant volma": 5.0,
+                "Seuil auto": 0.5,
+                "RC": 0.5,
+            },
         },
+
+        # --- Porte fenêtre ---
         "Porte fenêtre": {
             "types": {
                 "1 vantail": 2.0,
                 "2 vantaux": 3.0,
             },
-            "options": OPTIONS_PORTE_SCHUCO,
+            "options": {
+                "1 Montant": 0.15,
+                "1 Traverse": 0.15,
+                "2 Montants": 0.3,
+                "2 Traverses": 0.3,
+                "3 Montants": 0.45,
+                "3 Traverses": 0.45,
+                "Bandeau serrure dans ouvrant caché": 2.0,
+                "Bandeau ventouse 1 vantail": 0.33,
+                "Bandeau ventouse 2 vantaux": 0.75,
+                "Bâton maréchal": 0.5,
+                "Couvre joint à cliper": 0.16,
+                "Fabrication et vitrage ouvrant parcloses par vantail": 0.25,
+                "Ferme porte": 0.33,
+                "Fixation de composé": 0.5,
+                "Grilles Air Frais": 0.33,
+                "Mise en place profil en T pour composé": 0.25,
+                "Serrure 3 points": 0.5,
+                "Seuil PMR ou seuil plat frappe": 0.5,
+                "Tapée + pattes de fixation 2 côtés": 0.25,
+                "Tapée + pattes de fixation 3 côtés": 0.33,
+                "Tapée + pattes de fixation 4 côtés": 0.5,
+                "Verrouillage semi fixe": 0.5,
+                "Vitrage ouvrant caché": 0.16,
+                "Intégration ouvrant volma": 5.0,
+                "Seuil auto": 0.5,
+                "RC": 0.5,
+            },
         },
     },
 }
@@ -586,10 +718,17 @@ SIGNATURE_HTML = """
 
 
 def initialiser_etat():
-    if "calcul_fait" not in st.session_state:
-        st.session_state.calcul_fait = False
-    if "projet" not in st.session_state:
-        st.session_state.projet = []  # liste de lignes (voir construire_ligne)
+    """Valeurs de départ de la session.
+
+    - calcul_fait : mode « menuiserie seule », résultat affiché ou non
+    - projet      : liste des lignes du projet (voir construire_ligne)
+    - edition     : index de la ligne en cours de modification (None sinon)
+    - form_id     : numéro du formulaire ; l'incrémenter vide tous les champs
+    """
+    defauts = {"calcul_fait": False, "projet": [], "edition": None, "form_id": 0}
+    for cle, valeur in defauts.items():
+        if cle not in st.session_state:
+            st.session_state[cle] = valeur
 
 
 def afficher_entete():
@@ -608,49 +747,102 @@ def afficher_entete():
     st.markdown("---")
 
 
-def configurateur(prefixe):
+def afficher_message():
+    """Affiche (une seule fois) le message laissé par une action précédente."""
+    message = st.session_state.pop("message", None)
+    if message:
+        niveau, texte = message
+        getattr(st, niveau)(texte)
+
+
+def index_de(valeur, liste):
+    """Position de `valeur` dans `liste` (0 si absente : la case vide)."""
+    return liste.index(valeur) if valeur in liste else 0
+
+
+def configurateur(prefixe, initial=None):
     """Formulaire de sélection partagé par les deux modes.
 
-    Renvoie un dict : gamme, sous_gamme, serie, donnees, type, options, qte.
-    `donnees` vaut None tant que la série n'est pas choisie.
+    `initial` (une ligne de projet) sert à pré-remplir le formulaire pour une
+    modification. Renvoie un dict : gamme, sous_gamme, serie, donnees, type,
+    options, qte. `donnees` vaut None tant que la série n'est pas choisie.
     """
+    initial = initial or {}
     gamme, sous_gamme, serie, donnees = "", "", "", None
     type_nom, options = "", []
 
     col_gauche, col_droite = st.columns(2)
 
     with col_gauche:
-        gamme = st.selectbox("Gamme", [""] + list(DATABASE.keys()), key=f"{prefixe}_gamme")
+        # --- Gamme ---
+        choix = [""] + list(DATABASE.keys())
+        gamme = st.selectbox(
+            "Gamme", choix, index=index_de(initial.get("gamme"), choix), key=f"{prefixe}_gamme"
+        )
 
+        # --- Version PAAL (uniquement pour PAAL) ---
+        series_disponibles, cle_serie = None, ""
         if gamme == "PAAL":
+            choix = [""] + list(DATABASE["PAAL"].keys())
+            valeur_initiale = initial.get("sous_gamme") if initial.get("gamme") == gamme else None
             sous_gamme = st.selectbox(
-                "Version PAAL", [""] + list(DATABASE["PAAL"].keys()), key=f"{prefixe}_sous_gamme"
+                "Version PAAL",
+                choix,
+                index=index_de(valeur_initiale, choix),
+                key=f"{prefixe}_sous_gamme",
             )
             if sous_gamme:
-                serie = st.selectbox(
-                    "Série",
-                    [""] + list(DATABASE["PAAL"][sous_gamme].keys()),
-                    key=f"{prefixe}_serie_{sous_gamme}",
-                )
+                series_disponibles = list(DATABASE["PAAL"][sous_gamme].keys())
+                cle_serie = f"{prefixe}_serie_{sous_gamme}"
         elif gamme:
+            series_disponibles = list(DATABASE[gamme].keys())
+            cle_serie = f"{prefixe}_serie_{gamme}"
+
+        # --- Série ---
+        if series_disponibles:
+            choix = [""] + series_disponibles
+            meme_origine = (
+                initial.get("gamme") == gamme and initial.get("sous_gamme", "") == sous_gamme
+            )
             serie = st.selectbox(
-                "Série", [""] + list(DATABASE[gamme].keys()), key=f"{prefixe}_serie_{gamme}"
+                "Série",
+                choix,
+                index=index_de(initial.get("serie") if meme_origine else None, choix),
+                key=cle_serie,
             )
 
         if gamme and serie:
             donnees = get_donnees(gamme, sous_gamme, serie)
 
-        quantite = st.number_input("Quantité", min_value=1, value=1, key=f"{prefixe}_qte")
+        quantite = st.number_input(
+            "Quantité", min_value=1, value=int(initial.get("qte", 1)), key=f"{prefixe}_qte"
+        )
 
     if donnees:
-        # La clé dépend de la série : changer de série réinitialise type et options.
+        # La clé dépend de la série : changer de série vide type et options.
         cle = f"{prefixe}_{gamme}_{sous_gamme}_{serie}"
+        meme_serie = (
+            initial.get("gamme"), initial.get("sous_gamme", ""), initial.get("serie")
+        ) == (gamme, sous_gamme, serie)
+
         with col_droite:
+            types = [""] + list(donnees["types"].keys())
             type_nom = st.selectbox(
-                "Type de menuiserie", [""] + list(donnees["types"].keys()), key=f"{cle}_type"
+                "Type de menuiserie",
+                types,
+                index=index_de(initial.get("type") if meme_serie else None, types),
+                key=f"{cle}_type",
+            )
+            options_initiales = (
+                [o for o in initial.get("options", []) if o in donnees["options"]]
+                if meme_serie
+                else []
             )
             options = st.multiselect(
-                "Options", list(donnees["options"].keys()), key=f"{cle}_options"
+                "Options",
+                list(donnees["options"].keys()),
+                default=options_initiales,
+                key=f"{cle}_options",
             )
 
     return {
@@ -711,8 +903,35 @@ def page_menuiserie_seule():
 
 
 # ----------------------------- Mode 2 : projet complet -----------------------
+# Actions du projet (utilisées comme « callbacks » des boutons) -----------------
+def reinitialiser_formulaire():
+    """Quitte le mode modification et vide tous les champs du formulaire."""
+    st.session_state.edition = None
+    st.session_state.form_id += 1
+
+
+def commencer_edition(index):
+    """Ouvre le formulaire pré-rempli avec la ligne `index`."""
+    st.session_state.edition = index
+    st.session_state.form_id += 1
+
+
+def supprimer_ligne(index):
+    st.session_state.projet.pop(index)
+    edition = st.session_state.edition
+    if edition == index:
+        reinitialiser_formulaire()
+    elif edition is not None and edition > index:
+        st.session_state.edition = edition - 1
+
+
+def vider_projet():
+    st.session_state.projet = []
+    reinitialiser_formulaire()
+
+
 def charger_projet():
-    """Callback du bouton « Charger » : remplace le projet en cours par le fichier."""
+    """Remplace le projet en cours par le fichier JSON choisi."""
     fichier = st.session_state.get("fichier_projet")
     if fichier is None:
         return
@@ -720,29 +939,22 @@ def charger_projet():
     try:
         nom_projet, lignes, erreurs = json_vers_projet(fichier.getvalue().decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
-        st.session_state.message_chargement = ("error", "Ce fichier n'est pas un projet valide.")
+        st.session_state.message = ("error", "Ce fichier n'est pas un projet valide.")
         return
 
     st.session_state.projet = lignes
     st.session_state.nom_projet = nom_projet
+    reinitialiser_formulaire()
     if erreurs:
         detail = "\n".join(f"- {e}" for e in erreurs)
-        st.session_state.message_chargement = (
+        st.session_state.message = (
             "warning", f"Projet chargé avec des menuiseries ignorées :\n{detail}"
         )
     else:
-        st.session_state.message_chargement = (
-            "success", f"Projet chargé : {len(lignes)} menuiserie(s)."
-        )
+        st.session_state.message = ("success", f"Projet chargé : {len(lignes)} menuiserie(s).")
 
 
-def afficher_message_chargement():
-    message = st.session_state.pop("message_chargement", None)
-    if message:
-        niveau, texte = message
-        getattr(st, niveau)(texte)
-
-
+# Blocs d'affichage --------------------------------------------------------------
 def bloc_ouvrir_projet():
     with st.expander("📂 Ouvrir un projet enregistré"):
         st.file_uploader("Fichier projet (.json)", type="json", key="fichier_projet")
@@ -750,29 +962,74 @@ def bloc_ouvrir_projet():
         st.button("Charger ce projet", on_click=charger_projet)
 
 
-def bloc_ajouter_menuiserie():
-    st.subheader("➕ Ajouter une menuiserie")
-    nom_saisi = st.text_input(
-        "Nom / repère de la menuiserie (ex : F1 salon)", key="nom_menuiserie"
-    )
-    selection = configurateur("proj")
-    if not selection["donnees"]:
-        return
+def formulaire_menuiserie(index_edition=None):
+    """Formulaire d'ajout (index_edition=None) ou de modification d'une ligne."""
+    lignes = st.session_state.projet
+    en_edition = index_edition is not None
+    initial = lignes[index_edition] if en_edition else None
+    prefixe = f"proj{st.session_state.form_id}"  # nouvelle valeur = champs vides
 
-    if not st.button("➕ Ajouter au projet", use_container_width=True):
-        return
-
-    nom = nom_saisi.strip()
-    noms_existants = [ligne["nom"].lower() for ligne in st.session_state.projet]
-    if not nom:
-        st.error("Donnez un nom à la menuiserie")
-    elif nom.lower() in noms_existants:
-        st.error("Ce nom existe déjà dans le projet")
-    elif not selection["type"]:
-        st.error("Sélectionnez un type")
+    if en_edition:
+        st.markdown(f"**✏️ Modifier « {initial['nom']} »**")
     else:
-        st.session_state.projet.append(construire_ligne(nom, selection))
-        st.success(f"« {nom} » ajoutée au projet")
+        st.subheader("➕ Ajouter une menuiserie")
+
+    nom_saisi = st.text_input(
+        "Nom / repère de la menuiserie (ex : F1 salon)",
+        value=initial["nom"] if en_edition else "",
+        key=f"{prefixe}_nom",
+    )
+    selection = configurateur(prefixe, initial)
+
+    if selection["donnees"]:
+        libelle = "💾 Enregistrer les modifications" if en_edition else "➕ Ajouter au projet"
+        if st.button(libelle, use_container_width=True, key=f"{prefixe}_valider"):
+            nom = nom_saisi.strip()
+            autres_noms = [
+                ligne["nom"].lower() for i, ligne in enumerate(lignes) if i != index_edition
+            ]
+            if not nom:
+                st.error("Donnez un nom à la menuiserie")
+            elif nom.lower() in autres_noms:
+                st.error("Ce nom existe déjà dans le projet")
+            elif not selection["type"]:
+                st.error("Sélectionnez un type")
+            else:
+                nouvelle_ligne = construire_ligne(nom, selection)
+                if en_edition:
+                    lignes[index_edition] = nouvelle_ligne
+                    texte = f"« {nom} » modifiée"
+                else:
+                    lignes.append(nouvelle_ligne)
+                    texte = f"« {nom} » ajoutée au projet"
+                reinitialiser_formulaire()
+                st.session_state.message = ("success", texte)
+                st.rerun()
+
+    if en_edition:
+        st.button(
+            "↩️ Annuler la modification",
+            on_click=reinitialiser_formulaire,
+            use_container_width=True,
+            key=f"{prefixe}_annuler",
+        )
+
+
+def affichage_ligne(index, ligne):
+    """Une ligne du projet : résumé, boutons modifier / supprimer, détail."""
+    col_nom, col_qte, col_total, col_modif, col_suppr = st.columns([4, 1, 2, 1, 1])
+    gamme = libelle_gamme(ligne["gamme"], ligne["sous_gamme"])
+    col_nom.write(f"**{ligne['nom']}**  \n{gamme} · {ligne['serie']} · {ligne['type']}")
+    col_qte.write(f"× {ligne['qte']}")
+    col_total.write(f"**{ligne['t_total']:.2f} h**")
+    col_modif.button("✏️", key=f"modif_{index}", on_click=commencer_edition, args=(index,))
+    col_suppr.button("🗑️", key=f"suppr_{index}", on_click=supprimer_ligne, args=(index,))
+
+    with st.expander(f"Détail : {ligne['nom']}"):
+        st.write(f"Temps de base : {ligne['t_base']} h")
+        for option in ligne["options"]:
+            st.write(f"- {option}")
+        st.write(f"Total par unité : {ligne['t_unit']:.2f} h")
 
 
 def bloc_liste_projet():
@@ -784,20 +1041,12 @@ def bloc_liste_projet():
         return
 
     for index, ligne in enumerate(lignes):
-        col_nom, col_qte, col_total, col_suppr = st.columns([4, 1, 2, 1])
-        gamme = libelle_gamme(ligne["gamme"], ligne["sous_gamme"])
-        col_nom.write(f"**{ligne['nom']}**  \n{gamme} · {ligne['serie']} · {ligne['type']}")
-        col_qte.write(f"× {ligne['qte']}")
-        col_total.write(f"**{ligne['t_total']:.2f} h**")
-        if col_suppr.button("🗑️", key=f"suppr_{index}"):
-            lignes.pop(index)
-            st.rerun()
-
-        with st.expander(f"Détail : {ligne['nom']}"):
-            st.write(f"Temps de base : {ligne['t_base']} h")
-            for option in ligne["options"]:
-                st.write(f"- {option}")
-            st.write(f"Total par unité : {ligne['t_unit']:.2f} h")
+        if index == st.session_state.edition:
+            # La ligne en cours de modification est remplacée par son formulaire.
+            with st.container(border=True):
+                formulaire_menuiserie(index)
+        else:
+            affichage_ligne(index, ligne)
 
     st.markdown("---")
     st.success(f"### Temps global du projet : {total_projet(lignes):.2f} heures")
@@ -828,19 +1077,24 @@ def bloc_exports(nom_projet):
         mime="application/json",
         use_container_width=True,
     )
-
-    if st.button("🗑️ Vider le projet", use_container_width=True):
-        st.session_state.projet = []
-        st.rerun()
+    st.button("🗑️ Vider le projet", on_click=vider_projet, use_container_width=True)
 
 
 def page_projet():
-    afficher_message_chargement()
+    # Sécurité : l'index en modification doit toujours exister.
+    edition = st.session_state.edition
+    if edition is not None and edition >= len(st.session_state.projet):
+        reinitialiser_formulaire()
+
     bloc_ouvrir_projet()
     nom_projet = st.text_input("Nom du projet", key="nom_projet")
     st.markdown("---")
-    bloc_ajouter_menuiserie()
+
+    afficher_message()
+    if st.session_state.edition is None:
+        formulaire_menuiserie()  # formulaire d'ajout (masqué pendant une modification)
     st.markdown("---")
+
     bloc_liste_projet()
     bloc_exports(nom_projet)
 
