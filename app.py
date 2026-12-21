@@ -563,12 +563,14 @@ def repartition_par_menuiserie(lignes):
     resultat = []
     for index, ligne in enumerate(lignes):
         pct = ligne["t_total"] / total * 100 if total else 0
+        qte = ligne["qte"]
+        suffixe_qte = f" (x{qte} menuiserie{'s' if qte > 1 else ''})"
         resultat.append({
             "nom": ligne["nom"],
             "heures": ligne["t_total"],
             "pct": pct,
             "couleur": PALETTE[index % len(PALETTE)],
-            "libelle": libelle_menuiserie(ligne),
+            "libelle": f"{libelle_menuiserie(ligne)}{suffixe_qte}",
         })
     return resultat
 
@@ -763,7 +765,7 @@ def pdf_diagramme_repartition(pdf, repartition):
         pdf.set_fill_color(*hex_vers_rgb(part["couleur"]))
         pdf.rect(x_legende, y + 1, 3.5, 3.5, style="F")
         pdf.set_xy(x_legende + 6, y)
-        pdf.cell(0, 5.5, safe(part["libelle"][:85]))
+        pdf.cell(0, 5.5, safe(part["libelle"][:100]))
         y += 6.5
 
     pdf.set_xy(pdf.l_margin, max(cy + rayon_ext, y) + 4)
@@ -773,7 +775,8 @@ def create_pdf_projet(nom_projet, lignes):
     """Récapitulatif d'un projet complet."""
     pdf = FPDF()
     pdf.add_page()
-    pdf_entete(pdf, "RECAPITULATIF TEMPS ATELIER - PROJET")
+    titre_projet = nom_projet or "Sans nom"
+    pdf_entete(pdf, f'Recapitulatif temps de fabrication - Projet "{titre_projet}"')
 
     pdf.set_font("Helvetica", "B", 13)
     pdf_ligne(pdf, f"Projet : {nom_projet or 'Sans nom'}")
