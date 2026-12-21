@@ -5,7 +5,8 @@ Calculateur de temps de fabrication - Menuiserie aluminium
 Deux modes :
   1. Menuiserie seule : temps d'une menuiserie (avec fiche PDF).
   2. Projet complet   : cumul de plusieurs menuiseries nommées, temps global,
-                        PDF récapitulatif, modification d'une ligne,
+                        PDF récapitulatif avec diagramme de répartition,
+                        modification d'une ligne,
                         sauvegarde / réouverture en JSON.
 
 Organisation du fichier :
@@ -16,7 +17,10 @@ Organisation du fichier :
   5. Interface Streamlit
 """
 
+import base64
+import html
 import json
+import math
 import os
 from datetime import date
 
@@ -529,12 +533,31 @@ def total_projet(lignes):
     return sum(ligne["t_total"] for ligne in lignes)
 
 
-def sous_totaux_par_serie(lignes):
-    """Renvoie {« gamme - série » : heures} pour le récapitulatif."""
-    resultat = {}
-    for ligne in lignes:
-        cle = f"{libelle_gamme(ligne['gamme'], ligne['sous_gamme'])} - {ligne['serie']}"
-        resultat[cle] = resultat.get(cle, 0) + ligne["t_total"]
+# Couleurs des menuiseries (identiques dans l'appli et dans le PDF).
+PALETTE = [
+    "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd",
+    "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf",
+    "#aec7e8", "#ffbb78", "#98df8a", "#ff9896", "#c5b0d5",
+    "#c49c94", "#f7b6d2", "#c7c7c7", "#dbdb8d", "#9edae5",
+]
+
+
+def repartition_par_menuiserie(lignes):
+    """Part de chaque menuiserie dans le temps total du projet.
+
+    Renvoie une liste de dicts : nom, heures, pct, couleur (hex), libelle.
+    """
+    total = total_projet(lignes)
+    resultat = []
+    for index, ligne in enumerate(lignes):
+        pct = ligne["t_total"] / total * 100 if total else 0
+        resultat.append({
+            "nom": ligne["nom"],
+            "heures": ligne["t_total"],
+            "pct": pct,
+            "couleur": PALETTE[index % len(PALETTE)],
+            "libelle": f"{ligne['nom']} : {ligne['t_total']:.2f} h ({pct:.1f} %)",
+        })
     return resultat
 
 
@@ -568,10 +591,15 @@ def json_vers_projet(contenu):
     except (ValueError, KeyError, TypeError, AttributeError) as erreur:
         raise ValueError("Fichier de projet invalide") from erreur
 
-    lignes, erreurs = [], []
+    lignes, erreurs, noms_vus = [], [], set()
     for brut in menuiseries:
         try:
-            lignes.append(construire_ligne(brut["nom"], brut))
+            ligne = construire_ligne(brut["nom"], brut)
+            if ligne["nom"].lower() in noms_vus:
+                erreurs.append(f"« {ligne['nom']} » ignorée (nom en double)")
+                continue
+            noms_vus.add(ligne["nom"].lower())
+            lignes.append(ligne)
         except (KeyError, TypeError, ValueError, AttributeError):
             nom = brut.get("nom", "?") if isinstance(brut, dict) else "?"
             erreurs.append(f"« {nom} » ignorée (série, type ou option introuvable dans la base)")
@@ -644,6 +672,92 @@ def create_pdf_menuiserie(ligne):
     return bytes(pdf.output())
 
 
+def hex_vers_rgb(couleur):
+    return tuple(int(couleur[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def points_arc(cx, cy, rayon, angle_debut, angle_fin, pas_degres=3):
+    """Points d'un arc de cercle (angles en degrés, 0 = en haut, sens horaire)."""
+    nombre = max(2, int(abs(angle_fin - angle_debut) / pas_degres) + 1)
+    points = []
+    for k in range(nombre + 1):
+        angle = math.radians(angle_debut + (angle_fin - angle_debut) * k / nombre)
+        points.append((cx + rayon * math.sin(angle), cy - rayon * math.cos(angle)))
+    return points
+
+
+def pdf_diagramme_repartition(pdf, repartition):
+    """Diagramme en anneau (couleurs + pourcentages) et sa légende."""
+    rayon_ext, rayon_int = 32, 17
+    legende_a_cote = len(repartition) <= 11
+    hauteur_bloc = 82 if legende_a_cote else 2 * rayon_ext + 20
+    if pdf.get_y() + hauteur_bloc > pdf.h - 20:
+        pdf.add_page()
+
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf_ligne(pdf, "REPARTITION DU TEMPS PAR MENUISERIE :")
+    pdf.ln(2)
+
+    cx = pdf.l_margin + rayon_ext + 2
+    cy = pdf.get_y() + rayon_ext + 2
+
+    # Anneau : une part par menuiserie
+    pdf.set_draw_color(255, 255, 255)
+    pdf.set_line_width(0.4)
+    angle = 0
+    for part in repartition:
+        ouverture = 360 * part["pct"] / 100
+        if ouverture <= 0:
+            continue
+        fin = angle + ouverture
+        pdf.set_fill_color(*hex_vers_rgb(part["couleur"]))
+        if ouverture >= 359.99:  # une seule menuiserie : anneau complet
+            pdf.ellipse(cx - rayon_ext, cy - rayon_ext, 2 * rayon_ext, 2 * rayon_ext, style="F")
+            pdf.set_fill_color(255, 255, 255)
+            pdf.ellipse(cx - rayon_int, cy - rayon_int, 2 * rayon_int, 2 * rayon_int, style="F")
+        else:
+            points = points_arc(cx, cy, rayon_ext, angle, fin) + points_arc(cx, cy, rayon_int, fin, angle)
+            pdf.polygon(points, style="DF")
+
+        if part["pct"] >= 6:  # pourcentage écrit sur la part (si elle est assez grande)
+            milieu = math.radians((angle + fin) / 2)
+            rayon_texte = (rayon_ext + rayon_int) / 2
+            texte = f"{part['pct']:.0f}%"
+            rouge, vert, bleu = hex_vers_rgb(part["couleur"])
+            clair = 0.299 * rouge + 0.587 * vert + 0.114 * bleu > 170
+            pdf.set_font("Helvetica", "B", 8)
+            pdf.set_text_color(*((40, 40, 40) if clair else (255, 255, 255)))
+            pdf.text(
+                cx + rayon_texte * math.sin(milieu) - pdf.get_string_width(texte) / 2,
+                cy - rayon_texte * math.cos(milieu) + 1,
+                texte,
+            )
+        angle = fin
+    pdf.set_draw_color(0, 0, 0)
+    pdf.set_line_width(0.2)
+
+    # Légende : carré de couleur + nom, heures, pourcentage
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_text_color(0, 0, 0)
+    if legende_a_cote:
+        x_legende, y = cx + rayon_ext + 12, cy - rayon_ext
+    else:
+        x_legende, y = pdf.l_margin, cy + rayon_ext + 4
+    for part in repartition:
+        if not legende_a_cote and y + 6.5 > pdf.page_break_trigger:
+            pdf.add_page()
+            y = pdf.t_margin
+        pdf.set_fill_color(*hex_vers_rgb(part["couleur"]))
+        pdf.rect(x_legende, y + 1, 3.5, 3.5, style="F")
+        pdf.set_xy(x_legende + 6, y)
+        texte = f"{part['nom'][:28]} : {part['heures']:.2f} h ({part['pct']:.1f} %)"
+        pdf.cell(0, 5.5, safe(texte))
+        y += 6.5
+
+    pdf.set_xy(pdf.l_margin, max(cy + rayon_ext, y) + 4)
+
+
 def create_pdf_projet(nom_projet, lignes):
     """Récapitulatif d'un projet complet."""
     pdf = FPDF()
@@ -657,7 +771,7 @@ def create_pdf_projet(nom_projet, lignes):
     pdf_ligne(pdf, f"Nombre de menuiseries : {len(lignes)}")
     pdf.ln(4)
 
-    # Détail de chaque menuiserie
+    # Détail de chaque menuiserie : quantité, temps unitaire, temps total
     for numero, ligne in enumerate(lignes, start=1):
         pdf.set_font("Helvetica", "B", 11)
         pdf.set_fill_color(240, 240, 240)
@@ -671,23 +785,19 @@ def create_pdf_projet(nom_projet, lignes):
                 0, 6, safe("   Options : " + ", ".join(ligne["options"])),
                 new_x="LMARGIN", new_y="NEXT",
             )
-        pdf_ligne(
-            pdf,
-            f"   {ligne['t_unit']:.2f} h x {ligne['qte']} = {ligne['t_total']:.2f} h",
-            hauteur=6,
-        )
+        pdf_ligne(pdf, f"   Quantite : {ligne['qte']}", hauteur=6)
+        pdf_ligne(pdf, f"   Temps unitaire : {ligne['t_unit']:.2f} h", hauteur=6)
+        pdf.set_font("Helvetica", "B", 10)
+        pdf_ligne(pdf, f"   Temps total : {ligne['t_total']:.2f} h", hauteur=6)
+        pdf.set_font("Helvetica", "", 10)
         pdf.ln(2)
 
-    # Sous-totaux par série
+    # Diagramme de répartition
     pdf.ln(2)
-    pdf.set_font("Helvetica", "B", 11)
-    pdf_ligne(pdf, "REPARTITION PAR GAMME / SERIE :")
-    pdf.set_font("Helvetica", "", 10)
-    for cle, heures in sous_totaux_par_serie(lignes).items():
-        pdf_ligne(pdf, f"   - {cle} : {heures:.2f} h", hauteur=6)
+    pdf_diagramme_repartition(pdf, repartition_par_menuiserie(lignes))
 
     # Total
-    pdf.ln(6)
+    pdf.set_x(pdf.l_margin)
     pdf.set_font("Helvetica", "B", 14)
     pdf.set_text_color(200, 0, 0)
     pdf_ligne(pdf, f"TEMPS GLOBAL DU PROJET : {total_projet(lignes):.2f} HEURES", 10, "R")
@@ -856,6 +966,160 @@ def configurateur(prefixe, initial=None):
     }
 
 
+MODELE_BOUTON_ENREGISTRER = """
+<style>
+  body { margin: 0; }
+  button {
+    width: 100%; height: 40px; border-radius: 8px; cursor: pointer;
+    border: 1px solid rgba(49, 51, 63, 0.2); background: #ffffff; color: #31333f;
+    font-family: "Source Sans Pro", sans-serif; font-size: 16px;
+  }
+  button:hover { border-color: #ff4b4b; color: #ff4b4b; }
+</style>
+<button id="bouton">__LABEL__</button>
+<script>
+  const DONNEES = "__DONNEES__";
+  const NOM = __NOM__;
+  const MIME = __MIME__;
+  const EXTENSION = __EXTENSION__;
+  const bouton = document.getElementById("bouton");
+  const libelleInitial = bouton.textContent;
+
+  function octets() {
+    const binaire = atob(DONNEES);
+    const tableau = new Uint8Array(binaire.length);
+    for (let i = 0; i < binaire.length; i++) tableau[i] = binaire.charCodeAt(i);
+    return tableau;
+  }
+
+  function confirmer() {
+    bouton.textContent = "✅ Enregistré";
+    setTimeout(() => { bouton.textContent = libelleInitial; }, 2500);
+  }
+
+  bouton.addEventListener("click", async () => {
+    const blob = new Blob([octets()], { type: MIME });
+
+    // 1. « Enregistrer sous » : le navigateur demande où enregistrer (Chrome, Edge)
+    if (window.showSaveFilePicker) {
+      try {
+        const fichier = await window.showSaveFilePicker({
+          suggestedName: NOM,
+          types: [{ description: NOM, accept: { [MIME]: [EXTENSION] } }],
+        });
+        const flux = await fichier.createWritable();
+        await flux.write(blob);
+        await flux.close();
+        confirmer();
+        return;
+      } catch (erreur) {
+        if (erreur.name === "AbortError") return;  // fenêtre fermée : on ne fait rien
+        // autre erreur : on bascule sur le téléchargement classique
+      }
+    }
+
+    // 2. Repli : téléchargement classique (autres navigateurs)
+    const url = URL.createObjectURL(blob);
+    const lien = document.createElement("a");
+    lien.href = url;
+    lien.download = NOM;
+    document.body.appendChild(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    confirmer();
+  });
+</script>
+"""
+
+
+def js_texte(valeur):
+    """Texte sûr à insérer dans le JavaScript de la page."""
+    return json.dumps(valeur, ensure_ascii=False).replace("</", "<\\/")
+
+
+def bouton_enregistrer_sous(label, contenu, nom_fichier, mime):
+    """Bouton qui ouvre la fenêtre « Enregistrer sous » pour choisir l'emplacement.
+
+    Sur les navigateurs qui ne savent pas le faire, le fichier est téléchargé
+    normalement. `contenu` : bytes (PDF) ou str (JSON).
+    """
+    if isinstance(contenu, str):
+        contenu = contenu.encode("utf-8")
+    extension = os.path.splitext(nom_fichier)[1]
+    page = (
+        MODELE_BOUTON_ENREGISTRER
+        .replace("__LABEL__", html.escape(label))
+        .replace("__DONNEES__", base64.b64encode(contenu).decode("ascii"))
+        .replace("__NOM__", js_texte(nom_fichier))
+        .replace("__MIME__", js_texte(mime))
+        .replace("__EXTENSION__", js_texte(extension))
+    )
+    st.iframe(page.strip(), height=46)
+
+
+def note_enregistrer_sous():
+    st.caption(
+        "💡 Sur Chrome / Edge, une fenêtre « Enregistrer sous » permet de choisir l'emplacement. "
+        "Sur les autres navigateurs, le fichier est téléchargé dans le dossier habituel "
+        "(réglage du navigateur : « Toujours demander où enregistrer »)."
+    )
+
+
+def afficher_repartition(lignes):
+    """Diagramme en anneau : part de chaque menuiserie dans le temps total."""
+    repartition = repartition_par_menuiserie(lignes)
+    donnees = [
+        {
+            "ordre": index,
+            "libelle": part["libelle"],
+            "heures": part["heures"],
+            "etiquette": f"{part['pct']:.0f} %" if part["pct"] >= 5 else "",
+        }
+        for index, part in enumerate(repartition)
+    ]
+    encodage_commun = {
+        "theta": {"field": "heures", "type": "quantitative", "stack": True},
+        "order": {"field": "ordre", "type": "quantitative"},
+    }
+    st.vega_lite_chart(
+        donnees,
+        {
+            "height": 320,
+            "view": {"stroke": None},
+            "layer": [
+                {   # l'anneau coloré
+                    "mark": {"type": "arc", "innerRadius": 70, "outerRadius": 135,
+                             "stroke": "#ffffff", "strokeWidth": 1.5},
+                    "encoding": {
+                        **encodage_commun,
+                        "color": {
+                            "field": "libelle",
+                            "type": "nominal",
+                            "scale": {
+                                "domain": [p["libelle"] for p in repartition],
+                                "range": [p["couleur"] for p in repartition],
+                            },
+                            "legend": {"title": None, "orient": "right",
+                                       "symbolType": "circle", "labelLimit": 320},
+                        },
+                        "tooltip": [{"field": "libelle", "title": "Menuiserie"}],
+                    },
+                },
+                {   # les pourcentages sur l'anneau
+                    "mark": {"type": "text", "radius": 102, "fontSize": 13,
+                             "fontWeight": "bold", "color": "#ffffff"},
+                    "encoding": {
+                        **encodage_commun,
+                        "text": {"field": "etiquette", "type": "nominal"},
+                    },
+                },
+            ],
+        },
+        width="stretch",
+    )
+
+
 # ----------------------------- Mode 1 : menuiserie seule ---------------------
 def page_menuiserie_seule():
     selection = configurateur("solo")
@@ -864,12 +1128,12 @@ def page_menuiserie_seule():
 
     st.write("---")
     col_calcul, col_reset = st.columns(2)
-    if col_calcul.button("🚀 Calculer le temps", use_container_width=True):
+    if col_calcul.button("🚀 Calculer le temps", width="stretch"):
         if selection["type"]:
             st.session_state.calcul_fait = True
         else:
             st.error("Sélectionnez un type")
-    if col_reset.button("🔄 Recommencer", use_container_width=True):
+    if col_reset.button("🔄 Recommencer", width="stretch"):
         st.session_state.calcul_fait = False
         st.rerun()
 
@@ -893,13 +1157,13 @@ def page_menuiserie_seule():
         else:
             st.write("*Aucune option sélectionnée*")
 
-    st.download_button(
-        "📥 Télécharger la Fiche PDF",
-        data=create_pdf_menuiserie(ligne),
-        file_name=f"Fiche_{ligne['type'].replace(' ', '_')}.pdf",
-        mime="application/pdf",
-        use_container_width=True,
+    bouton_enregistrer_sous(
+        "📥 Enregistrer la fiche PDF sous…",
+        create_pdf_menuiserie(ligne),
+        f"Fiche_{nom_de_fichier(ligne['type'])}.pdf",
+        "application/pdf",
     )
+    note_enregistrer_sous()
 
 
 # ----------------------------- Mode 2 : projet complet -----------------------
@@ -983,7 +1247,7 @@ def formulaire_menuiserie(index_edition=None):
 
     if selection["donnees"]:
         libelle = "💾 Enregistrer les modifications" if en_edition else "➕ Ajouter au projet"
-        if st.button(libelle, use_container_width=True, key=f"{prefixe}_valider"):
+        if st.button(libelle, width="stretch", key=f"{prefixe}_valider"):
             nom = nom_saisi.strip()
             autres_noms = [
                 ligne["nom"].lower() for i, ligne in enumerate(lignes) if i != index_edition
@@ -1010,7 +1274,7 @@ def formulaire_menuiserie(index_edition=None):
         st.button(
             "↩️ Annuler la modification",
             on_click=reinitialiser_formulaire,
-            use_container_width=True,
+            width="stretch",
             key=f"{prefixe}_annuler",
         )
 
@@ -1051,9 +1315,8 @@ def bloc_liste_projet():
     st.markdown("---")
     st.success(f"### Temps global du projet : {total_projet(lignes):.2f} heures")
 
-    with st.expander("📊 Répartition par gamme / série"):
-        for cle, heures in sous_totaux_par_serie(lignes).items():
-            st.write(f"- {cle} : **{heures:.2f} h**")
+    with st.expander("📊 Répartition du temps par menuiserie", expanded=True):
+        afficher_repartition(lignes)
 
 
 def bloc_exports(nom_projet):
@@ -1063,21 +1326,22 @@ def bloc_exports(nom_projet):
 
     nom_fichier_base = nom_de_fichier(nom_projet)
     col_pdf, col_json = st.columns(2)
-    col_pdf.download_button(
-        "📥 PDF du projet",
-        data=create_pdf_projet(nom_projet, lignes),
-        file_name=f"Projet_{nom_fichier_base}.pdf",
-        mime="application/pdf",
-        use_container_width=True,
-    )
-    col_json.download_button(
-        "💾 Enregistrer le projet (.json)",
-        data=projet_vers_json(nom_projet, lignes),
-        file_name=f"Projet_{nom_fichier_base}.json",
-        mime="application/json",
-        use_container_width=True,
-    )
-    st.button("🗑️ Vider le projet", on_click=vider_projet, use_container_width=True)
+    with col_pdf:
+        bouton_enregistrer_sous(
+            "📥 Enregistrer le PDF sous…",
+            create_pdf_projet(nom_projet, lignes),
+            f"Projet_{nom_fichier_base}.pdf",
+            "application/pdf",
+        )
+    with col_json:
+        bouton_enregistrer_sous(
+            "💾 Enregistrer le projet (.json) sous…",
+            projet_vers_json(nom_projet, lignes),
+            f"Projet_{nom_fichier_base}.json",
+            "application/json",
+        )
+    note_enregistrer_sous()
+    st.button("🗑️ Vider le projet", on_click=vider_projet, width="stretch")
 
 
 def page_projet():
