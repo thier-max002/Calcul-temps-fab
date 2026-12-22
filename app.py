@@ -18,10 +18,10 @@ Organisation du fichier :
 """
 
 import base64
-import html
 import json
 import math
 import os
+import time
 from datetime import date
 
 import streamlit as st
@@ -554,52 +554,21 @@ def nombre_total_menuiseries(lignes):
     return sum(ligne["qte"] for ligne in lignes)
 
 
-def cle_caracteristiques(ligne):
-    """Clé de regroupement par caractéristiques (gamme/sous-gamme, série, type)."""
-    gamme = ligne["sous_gamme"] or ligne["gamme"]
-    return (gamme, ligne["serie"], ligne["type"])
-
-
 def repartition_par_menuiserie(lignes):
-    """Part de chaque groupe de menuiseries (mêmes caractéristiques) dans le temps total.
+    """Part de chaque menuiserie dans le temps total du projet.
 
-    Regroupe les lignes partageant (gamme/sous-gamme, série, type), cumule leurs
-    noms/repères, quantités et heures, puis renvoie une liste de dicts :
-    nom, heures, pct, couleur (hex), libelle.
+    Renvoie une liste de dicts : nom, heures, pct, couleur (hex), libelle.
     """
     total = total_projet(lignes)
-    groupes = []
-    index_par_cle = {}
-
-    for ligne in lignes:
-        cle = cle_caracteristiques(ligne)
-        if cle not in index_par_cle:
-            index_par_cle[cle] = len(groupes)
-            gamme, serie, type_nom = cle
-            groupes.append({
-                "noms": [ligne["nom"]],
-                "qte": ligne["qte"],
-                "heures": ligne["t_total"],
-                "base_libelle": f"{gamme} - {serie} - {type_nom}",
-            })
-        else:
-            groupe = groupes[index_par_cle[cle]]
-            if ligne["nom"] not in groupe["noms"]:
-                groupe["noms"].append(ligne["nom"])
-            groupe["qte"] += ligne["qte"]
-            groupe["heures"] += ligne["t_total"]
-
     resultat = []
-    for index, groupe in enumerate(groupes):
-        pct = groupe["heures"] / total * 100 if total else 0
-        noms_str = ", ".join(groupe["noms"])
-        libelle = f"{noms_str} - {groupe['base_libelle']} (x{groupe['qte']})"
+    for index, ligne in enumerate(lignes):
+        pct = ligne["t_total"] / total * 100 if total else 0
         resultat.append({
-            "nom": noms_str,
-            "heures": groupe["heures"],
+            "nom": ligne["nom"],
+            "heures": ligne["t_total"],
             "pct": pct,
             "couleur": PALETTE[index % len(PALETTE)],
-            "libelle": libelle,
+            "libelle": libelle_menuiserie(ligne),
         })
     return resultat
 
@@ -669,16 +638,11 @@ def pdf_ligne(pdf, texte, hauteur=8, align="L", fond=False):
 
 
 def pdf_entete(pdf, titre):
-    marge_gauche_initiale = pdf.l_margin
     if os.path.exists("logo.png"):
-        logo_largeur = 33
-        pdf.image("logo.png", 10, 8, logo_largeur)
-        pdf.set_left_margin(10 + logo_largeur + 6)
-        pdf.set_xy(pdf.l_margin, 10)
-    pdf.set_font("Helvetica", "B", 14)
-    pdf.multi_cell(0, 8, safe(titre), align="C", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_left_margin(marge_gauche_initiale)
-    pdf.ln(8)
+        pdf.image("logo.png", 10, 8, 33)
+    pdf.set_font("Helvetica", "B", 16)
+    pdf_ligne(pdf, titre, hauteur=10, align="C")
+    pdf.ln(10)
 
 
 def create_pdf_menuiserie(ligne):
@@ -799,7 +763,7 @@ def pdf_diagramme_repartition(pdf, repartition):
         pdf.set_fill_color(*hex_vers_rgb(part["couleur"]))
         pdf.rect(x_legende, y + 1, 3.5, 3.5, style="F")
         pdf.set_xy(x_legende + 6, y)
-        pdf.cell(0, 5.5, safe(part["libelle"][:100]))
+        pdf.cell(0, 5.5, safe(part["libelle"][:85]))
         y += 6.5
 
     pdf.set_xy(pdf.l_margin, max(cy + rayon_ext, y) + 4)
@@ -809,8 +773,7 @@ def create_pdf_projet(nom_projet, lignes):
     """Récapitulatif d'un projet complet."""
     pdf = FPDF()
     pdf.add_page()
-    titre_projet = nom_projet or "Sans nom"
-    pdf_entete(pdf, f"Recapitulatif temps de fabrication - Projet {titre_projet}")
+    pdf_entete(pdf, "RECAPITULATIF TEMPS ATELIER - PROJET")
 
     pdf.set_font("Helvetica", "B", 13)
     pdf_ligne(pdf, f"Projet : {nom_projet or 'Sans nom'}")
@@ -1014,69 +977,60 @@ def configurateur(prefixe, initial=None):
     }
 
 
-MODELE_BOUTON_ENREGISTRER = """
-<style>
-  body { margin: 0; }
-  button {
-    width: 100%; height: 40px; border-radius: 8px; cursor: pointer;
-    border: 1px solid rgba(49, 51, 63, 0.2); background: #ffffff; color: #31333f;
-    font-family: "Source Sans Pro", sans-serif; font-size: 16px;
-  }
-  button:hover { border-color: #ff4b4b; color: #ff4b4b; }
-</style>
-<button id="bouton">__LABEL__</button>
+# Script exécuté dans la page juste après le clic sur un bouton « Enregistrer sous ».
+SCRIPT_ENREGISTRER_SOUS = """
 <script>
+// clic n° __NONCE__ (rend chaque script unique : il est donc rejoué à chaque clic)
+(async function () {
   const DONNEES = "__DONNEES__";
   const NOM = __NOM__;
   const MIME = __MIME__;
   const EXTENSION = __EXTENSION__;
-  const bouton = document.getElementById("bouton");
-  const libelleInitial = bouton.textContent;
 
-  function octets() {
-    const binaire = atob(DONNEES);
-    const tableau = new Uint8Array(binaire.length);
-    for (let i = 0; i < binaire.length; i++) tableau[i] = binaire.charCodeAt(i);
-    return tableau;
+  function message(texte) {
+    const bulle = document.createElement("div");
+    bulle.textContent = texte;
+    bulle.style.cssText = "position:fixed;bottom:24px;right:24px;z-index:99999;padding:10px 16px;"
+      + "border-radius:8px;background:#262730;color:#fff;font:15px sans-serif;"
+      + "box-shadow:0 2px 8px rgba(0,0,0,.3)";
+    document.body.appendChild(bulle);
+    setTimeout(() => bulle.remove(), 3000);
   }
 
-  function confirmer() {
-    bouton.textContent = "✅ Enregistré";
-    setTimeout(() => { bouton.textContent = libelleInitial; }, 2500);
-  }
+  const binaire = atob(DONNEES);
+  const octets = new Uint8Array(binaire.length);
+  for (let i = 0; i < binaire.length; i++) octets[i] = binaire.charCodeAt(i);
+  const blob = new Blob([octets], { type: MIME });
 
-  bouton.addEventListener("click", async () => {
-    const blob = new Blob([octets()], { type: MIME });
-
-    // 1. « Enregistrer sous » : le navigateur demande où enregistrer (Chrome, Edge)
-    if (window.showSaveFilePicker) {
-      try {
-        const fichier = await window.showSaveFilePicker({
-          suggestedName: NOM,
-          types: [{ description: NOM, accept: { [MIME]: [EXTENSION] } }],
-        });
-        const flux = await fichier.createWritable();
-        await flux.write(blob);
-        await flux.close();
-        confirmer();
-        return;
-      } catch (erreur) {
-        if (erreur.name === "AbortError") return;  // fenêtre fermée : on ne fait rien
-        // autre erreur : on bascule sur le téléchargement classique
-      }
+  // 1. « Enregistrer sous » : le navigateur demande où enregistrer (Chrome, Edge)
+  if (window.showSaveFilePicker) {
+    try {
+      const fichier = await window.showSaveFilePicker({
+        suggestedName: NOM,
+        types: [{ description: NOM, accept: { [MIME]: [EXTENSION] } }],
+      });
+      const flux = await fichier.createWritable();
+      await flux.write(blob);
+      await flux.close();
+      message("✅ Fichier enregistré");
+      return;
+    } catch (erreur) {
+      if (erreur.name === "AbortError") return;  // fenêtre fermée : on ne fait rien
+      // autre erreur : on bascule sur le téléchargement classique
     }
+  }
 
-    // 2. Repli : téléchargement classique (autres navigateurs)
-    const url = URL.createObjectURL(blob);
-    const lien = document.createElement("a");
-    lien.href = url;
-    lien.download = NOM;
-    document.body.appendChild(lien);
-    lien.click();
-    lien.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    confirmer();
-  });
+  // 2. Repli : téléchargement classique (autres navigateurs)
+  const url = URL.createObjectURL(blob);
+  const lien = document.createElement("a");
+  lien.href = url;
+  lien.download = NOM;
+  document.body.appendChild(lien);
+  lien.click();
+  lien.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  message("📥 Fichier téléchargé");
+})();
 </script>
 """
 
@@ -1086,24 +1040,30 @@ def js_texte(valeur):
     return json.dumps(valeur, ensure_ascii=False).replace("</", "<\\/")
 
 
-def bouton_enregistrer_sous(label, contenu, nom_fichier, mime):
-    """Bouton qui ouvre la fenêtre « Enregistrer sous » pour choisir l'emplacement.
+def bouton_enregistrer_sous(label, creer_contenu, nom_fichier, mime, cle):
+    """Bouton Streamlit qui ouvre la fenêtre « Enregistrer sous » (choix de l'emplacement).
 
-    Sur les navigateurs qui ne savent pas le faire, le fichier est téléchargé
-    normalement. `contenu` : bytes (PDF) ou str (JSON).
+    C'est un vrai bouton Streamlit : un seul clic suffit, et le fichier est
+    généré au moment du clic avec les valeurs à jour (nom du projet validé en
+    même temps). `creer_contenu` est une fonction qui renvoie les bytes (PDF)
+    ou le texte (JSON). Sur les navigateurs sans « Enregistrer sous », le
+    fichier est téléchargé normalement.
     """
+    if not st.button(label, key=cle, width="stretch"):
+        return
+
+    contenu = creer_contenu()
     if isinstance(contenu, str):
         contenu = contenu.encode("utf-8")
-    extension = os.path.splitext(nom_fichier)[1]
-    page = (
-        MODELE_BOUTON_ENREGISTRER
-        .replace("__LABEL__", html.escape(label))
+    script = (
+        SCRIPT_ENREGISTRER_SOUS
+        .replace("__NONCE__", str(time.time_ns()))
         .replace("__DONNEES__", base64.b64encode(contenu).decode("ascii"))
         .replace("__NOM__", js_texte(nom_fichier))
         .replace("__MIME__", js_texte(mime))
-        .replace("__EXTENSION__", js_texte(extension))
+        .replace("__EXTENSION__", js_texte(os.path.splitext(nom_fichier)[1]))
     )
-    st.iframe(page.strip(), height=46)
+    st.html(script, unsafe_allow_javascript=True)
 
 
 def note_enregistrer_sous():
@@ -1212,9 +1172,10 @@ def page_menuiserie_seule():
 
     bouton_enregistrer_sous(
         "📥 Enregistrer la fiche PDF sous…",
-        create_pdf_menuiserie(ligne),
+        lambda: create_pdf_menuiserie(ligne),
         f"Fiche_{nom_de_fichier(ligne['type'])}.pdf",
         "application/pdf",
+        cle="enregistrer_fiche_pdf",
     )
     note_enregistrer_sous()
 
@@ -1268,7 +1229,7 @@ def charger_projet():
             "warning", f"Projet chargé avec des menuiseries ignorées :\n{detail}"
         )
     else:
-        st.session_state.message = ("success", f"Projet {nom_projet or 'Sans nom'}")
+        st.session_state.message = ("success", f"Projet chargé : {len(lignes)} menuiserie(s).")
 
 
 # Blocs d'affichage --------------------------------------------------------------
@@ -1383,16 +1344,18 @@ def bloc_exports(nom_projet):
     with col_pdf:
         bouton_enregistrer_sous(
             "📥 Enregistrer le PDF sous…",
-            create_pdf_projet(nom_projet, lignes),
+            lambda: create_pdf_projet(nom_projet, lignes),
             f"Projet_{nom_fichier_base}.pdf",
             "application/pdf",
+            cle="enregistrer_projet_pdf",
         )
     with col_json:
         bouton_enregistrer_sous(
             "💾 Enregistrer le projet (.json) sous…",
-            projet_vers_json(nom_projet, lignes),
+            lambda: projet_vers_json(nom_projet, lignes),
             f"Projet_{nom_fichier_base}.json",
             "application/json",
+            cle="enregistrer_projet_json",
         )
     note_enregistrer_sous()
     st.button("🗑️ Vider le projet", on_click=vider_projet, width="stretch")
