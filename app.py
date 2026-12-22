@@ -554,21 +554,52 @@ def nombre_total_menuiseries(lignes):
     return sum(ligne["qte"] for ligne in lignes)
 
 
-def repartition_par_menuiserie(lignes):
-    """Part de chaque menuiserie dans le temps total du projet.
+def cle_caracteristiques(ligne):
+    """Clé de regroupement par caractéristiques (gamme/sous-gamme, série, type)."""
+    gamme = ligne["sous_gamme"] or ligne["gamme"]
+    return (gamme, ligne["serie"], ligne["type"])
 
-    Renvoie une liste de dicts : nom, heures, pct, couleur (hex), libelle.
+
+def repartition_par_menuiserie(lignes):
+    """Part de chaque groupe de menuiseries (mêmes caractéristiques) dans le temps total.
+
+    Regroupe les lignes partageant (gamme/sous-gamme, série, type), cumule leurs
+    noms/repères, quantités et heures, puis renvoie une liste de dicts :
+    nom, heures, pct, couleur (hex), libelle.
     """
     total = total_projet(lignes)
+    groupes = []
+    index_par_cle = {}
+
+    for ligne in lignes:
+        cle = cle_caracteristiques(ligne)
+        if cle not in index_par_cle:
+            index_par_cle[cle] = len(groupes)
+            gamme, serie, type_nom = cle
+            groupes.append({
+                "noms": [ligne["nom"]],
+                "qte": ligne["qte"],
+                "heures": ligne["t_total"],
+                "base_libelle": f"{gamme} - {serie} - {type_nom}",
+            })
+        else:
+            groupe = groupes[index_par_cle[cle]]
+            if ligne["nom"] not in groupe["noms"]:
+                groupe["noms"].append(ligne["nom"])
+            groupe["qte"] += ligne["qte"]
+            groupe["heures"] += ligne["t_total"]
+
     resultat = []
-    for index, ligne in enumerate(lignes):
-        pct = ligne["t_total"] / total * 100 if total else 0
+    for index, groupe in enumerate(groupes):
+        pct = groupe["heures"] / total * 100 if total else 0
+        noms_str = ", ".join(groupe["noms"])
+        libelle = f"{noms_str} - {groupe['base_libelle']} (x{groupe['qte']})"
         resultat.append({
-            "nom": ligne["nom"],
-            "heures": ligne["t_total"],
+            "nom": noms_str,
+            "heures": groupe["heures"],
             "pct": pct,
             "couleur": PALETTE[index % len(PALETTE)],
-            "libelle": libelle_menuiserie(ligne),
+            "libelle": libelle,
         })
     return resultat
 
@@ -638,11 +669,16 @@ def pdf_ligne(pdf, texte, hauteur=8, align="L", fond=False):
 
 
 def pdf_entete(pdf, titre):
+    marge_gauche_initiale = pdf.l_margin
     if os.path.exists("logo.png"):
-        pdf.image("logo.png", 10, 8, 33)
-    pdf.set_font("Helvetica", "B", 16)
-    pdf_ligne(pdf, titre, hauteur=10, align="C")
-    pdf.ln(10)
+        logo_largeur = 33
+        pdf.image("logo.png", 10, 8, logo_largeur)
+        pdf.set_left_margin(10 + logo_largeur + 6)
+        pdf.set_xy(pdf.l_margin, 10)
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.multi_cell(0, 8, safe(titre), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_left_margin(marge_gauche_initiale)
+    pdf.ln(8)
 
 
 def create_pdf_menuiserie(ligne):
@@ -763,7 +799,7 @@ def pdf_diagramme_repartition(pdf, repartition):
         pdf.set_fill_color(*hex_vers_rgb(part["couleur"]))
         pdf.rect(x_legende, y + 1, 3.5, 3.5, style="F")
         pdf.set_xy(x_legende + 6, y)
-        pdf.cell(0, 5.5, safe(part["libelle"][:85]))
+        pdf.cell(0, 5.5, safe(part["libelle"][:100]))
         y += 6.5
 
     pdf.set_xy(pdf.l_margin, max(cy + rayon_ext, y) + 4)
@@ -773,7 +809,8 @@ def create_pdf_projet(nom_projet, lignes):
     """Récapitulatif d'un projet complet."""
     pdf = FPDF()
     pdf.add_page()
-    pdf_entete(pdf, "RECAPITULATIF TEMPS ATELIER - PROJET")
+    titre_projet = nom_projet or "Sans nom"
+    pdf_entete(pdf, f"Recapitulatif temps de fabrication - Projet {titre_projet}")
 
     pdf.set_font("Helvetica", "B", 13)
     pdf_ligne(pdf, f"Projet : {nom_projet or 'Sans nom'}")
@@ -1229,7 +1266,7 @@ def charger_projet():
             "warning", f"Projet chargé avec des menuiseries ignorées :\n{detail}"
         )
     else:
-        st.session_state.message = ("success", f"Projet chargé : {len(lignes)} menuiserie(s).")
+        st.session_state.message = ("success", f"Projet {nom_projet or 'Sans nom'}")
 
 
 # Blocs d'affichage --------------------------------------------------------------
