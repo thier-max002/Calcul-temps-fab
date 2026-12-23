@@ -330,12 +330,12 @@ DATABASE = {
             },
         },
 
-        # --- ASS 41 SC ---
-        "ASS 41 SC": {
+        # --- ASS 41/46 SC ---
+        "ASS 41/46 SC": {
             "types": {
-                "Coulissant 2 vantaux": 2.0,
-                "Coulissant 3 vantaux": 2.5,
-                "Coulissant 4 vantaux": 3.0,
+                "Coulissant 2 vantaux": 2.5,
+                "Coulissant 3 vantaux": 3.0,
+                "Coulissant 4 vantaux": 3.5,
                 "Coulissant 6 vantaux": 4.0,
                 "Galandage 1 vantail": 3.5,
                 "Galandage 2 vantaux sur 1 côté": 4.0,
@@ -374,6 +374,7 @@ DATABASE = {
         "Fenêtre AWS 60 /BD": {
             "types": {
                 "Fixe": 0.75,
+                "Souflet / PF" : 1.0,
                 "Française 1 vantail": 1.5,
                 "Française 2 vantaux": 2.5,
                 "Oscillo-battant 1 vantail": 2.0,
