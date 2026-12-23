@@ -374,7 +374,6 @@ DATABASE = {
         "Fenêtre AWS 60 /BD": {
             "types": {
                 "Fixe": 0.75,
-                "Souflet / PF" : 1.0,
                 "Française 1 vantail": 1.5,
                 "Française 2 vantaux": 2.5,
                 "Oscillo-battant 1 vantail": 2.0,
@@ -441,7 +440,7 @@ DATABASE = {
         # --- Porte fenêtre ---
         "Porte fenêtre": {
             "types": {
-                "1 vantail": 2.0,
+                "1 vantail": 2.5,
                 "2 vantaux": 3.0,
             },
             "options": {
